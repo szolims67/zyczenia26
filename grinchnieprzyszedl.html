@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wesołych Świąt!</title>
+
+    <!-- Tagi Open Graph do ładnego podglądu linku w komunikatorach -->
+    <meta property="og:title" content="Masz świąteczną niespodziankę!">
+    <meta property="og:description" content="Otwórz interaktywną kartkę z życzeniami na Boże Narodzenie.">
+    <meta property="og:type" content="website">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Czcionki Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+            --font-serif: 'Playfair Display', Georgia, serif;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            min-height: 100dvh;
+            background: radial-gradient(circle at 50% 15%, #162447 0%, #0b132b 55%, #050814 100%);
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-serif-display {
+            font-family: var(--font-serif);
+        }
+
+        /* Animacja delikatnego unoszenia prezentu */
+        @keyframes giftFloat {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(0.8deg); }
+        }
+
+        .gift-float {
+            animation: giftFloat 3.6s ease-in-out infinite;
+        }
+
+        /* Animacja potrząsania pudełkiem przy kliknięciu */
+        @keyframes giftShake {
+            0%, 100% { transform: translateX(0) rotate(0deg) scale(1); }
+            20% { transform: translateX(-8px) rotate(-5deg) scale(1.03); }
+            40% { transform: translateX(8px) rotate(5deg) scale(1.04); }
+            60% { transform: translateX(-5px) rotate(-3deg) scale(1.02); }
+            80% { transform: translateX(5px) rotate(3deg) scale(1.01); }
+        }
+
+        .gift-shake {
+            animation: giftShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+        }
+
+        /* Unoszenie wieczka przy otwieraniu */
+        .lid-open {
+            transform: translateY(-42px) rotate(-14deg) scale(1.04);
+            opacity: 0;
+        }
+
+        /* Płynne pojawienie się kartki */
+        @keyframes cardReveal {
+            0% {
+                opacity: 0;
+                transform: translateY(24px) scale(0.95);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .card-reveal {
+            animation: cardReveal 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Pulsowanie gwiazdy na czubku choinki */
+        @keyframes starGlow {
+            0%, 100% { filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.75)); transform: scale(1); }
+            50% { filter: drop-shadow(0 0 14px rgba(251, 191, 36, 1)); transform: scale(1.08); }
+        }
+
+        .tree-star {
+            transform-origin: 100px 26px;
+            animation: starGlow 2.8s ease-in-out infinite;
+        }
+
+        /* Interaktywne bombki na choince */
+        .bauble {
+            cursor: pointer;
+            transition: transform 0.25s ease, filter 0.25s ease;
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+
+        .bauble:hover,
+        .bauble:focus-visible {
+            transform: scale(1.18);
+            filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.7));
+            outline: none;
+        }
+
+        .bauble.lit {
+            filter: drop-shadow(0 0 10px rgba(253, 224, 71, 0.95));
+        }
+
+        /* Subtelne migotanie lampek */
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.45; }
+            50% { opacity: 1; }
+        }
+
+        .fairy-light {
+            animation: twinkle 2.2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-100 select-none relative flex items-center justify-center p-4 sm:p-6">
+
+    <!-- Pełnoekranowe tło Canvas: gwiazdy, padający śnieg oraz konfetti -->
+    <canvas id="snowCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+    <!-- Górny pasek z przyciskiem muzyki (domyślnie wyłączona do czasu otwarcia prezentu) -->
+    <div class="fixed top-4 right-4 z-30 flex items-center gap-2">
+        <button id="musicToggleBtn" type="button" aria-label="Włącz lub wyłącz muzykę"
+            class="flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-900/70 hover:bg-slate-800/90 border border-amber-300/30 text-amber-100 text-xs sm:text-sm font-medium backdrop-blur-md shadow-lg transition-all active:scale-95">
+            <span id="musicIcon" class="text-base leading-none">🔇</span>
+            <span id="musicLabel" class="hidden sm:inline">Pozytywka: Wył.</span>
+        </button>
+    </div>
+
+    <!-- GŁÓWNA ZAWARTOŚĆ -->
+    <main class="relative z-10 w-full max-w-xl flex flex-col items-center justify-center">
+
+        <!-- EKRAN 1: MINIMALISTYCZNY PREZENT -->
+        <section id="giftStage" class="flex flex-col items-center justify-center w-full py-10 transition-opacity duration-500">
+            <button id="giftBtn" type="button" aria-label="Otwórz świąteczny prezent"
+                class="group relative focus:outline-none p-4 rounded-3xl cursor-pointer active:scale-95 transition-transform">
+                <!-- Delikatna poświata za pudełkiem -->
+                <div class="absolute inset-0 rounded-full bg-amber-400/15 blur-3xl scale-90 group-hover:scale-105 transition-transform duration-500 pointer-events-none"></div>
+
+                <!-- Grafika SVG prezentu -->
+                <div id="giftWrapper" class="gift-float relative w-44 h-44 sm:w-52 sm:h-52">
+                    <svg viewBox="0 0 220 220" class="w-full h-full drop-shadow-[0_20px_30px_rgba(0,0,0,0.55)]" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="boxBody" x1="35" y1="90" x2="185" y2="200" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#dc2626"/>
+                                <stop offset="100%" stop-color="#991b1b"/>
+                            </linearGradient>
+                            <linearGradient id="boxLid" x1="25" y1="62" x2="195" y2="96" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#ef4444"/>
+                                <stop offset="100%" stop-color="#b91c1c"/>
+                            </linearGradient>
+                            <linearGradient id="goldRibbon" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stop-color="#fef08a"/>
+                                <stop offset="50%" stop-color="#f59e0b"/>
+                                <stop offset="100%" stop-color="#b45309"/>
+                            </linearGradient>
+                        </defs>
+
+                        <!-- Cień pod pudełkiem -->
+                        <ellipse cx="110" cy="202" rx="68" ry="10" fill="rgba(0,0,0,0.4)"/>
+
+                        <!-- Dolna część pudełka -->
+                        <rect x="38" y="92" width="144" height="104" rx="12" fill="url(#boxBody)"/>
+                        <!-- Cień rzucany przez wieczko -->
+                        <rect x="38" y="92" width="144" height="10" fill="rgba(0,0,0,0.22)"/>
+                        <!-- Pionowa wstążka na pudełku -->
+                        <rect x="97" y="92" width="26" height="104" fill="url(#goldRibbon)"/>
+
+                        <!-- Wieczko pudełka + kokarda (animowana grupa) -->
+                        <g id="giftLid" class="transition-all duration-500 ease-out" style="transform-origin: 110px 80px;">
+                            <!-- Kokarda lewa -->
+                            <path d="M108 66 C82 26, 46 38, 66 66 C78 72, 96 70, 108 66 Z" fill="url(#goldRibbon)" stroke="#92400e" stroke-width="1.5"/>
+                            <!-- Kokarda prawa -->
+                            <path d="M112 66 C138 26, 174 38, 154 66 C142 72, 124 70, 112 66 Z" fill="url(#goldRibbon)" stroke="#92400e" stroke-width="1.5"/>
+                            <!-- Węzeł kokardy -->
+                            <rect x="99" y="54" width="22" height="16" rx="6" fill="#fde047" stroke="#b45309" stroke-width="1.5"/>
+
+                            <!-- Wieczko -->
+                            <rect x="28" y="66" width="164" height="30" rx="9" fill="url(#boxLid)"/>
+                            <!-- Wstążka na wieczku -->
+                            <rect x="97" y="66" width="26" height="30" fill="url(#goldRibbon)"/>
+                        </g>
+                    </svg>
+                </div>
+            </button>
+        </section>
+
+        <!-- EKRAN 2: OTWARTA KARTKA ŚWIĄTECZNA -->
+        <section id="cardStage" class="hidden w-full">
+            <div class="card-reveal relative w-full rounded-3xl bg-slate-900/75 backdrop-blur-xl border border-amber-200/20 shadow-[0_24px_60px_rgba(0,0,0,0.65)] p-6 sm:p-8 text-center overflow-hidden">
+                <!-- Delikatna złota poświata u góry karty -->
+                <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-48 bg-amber-400/15 blur-3xl pointer-events-none"></div>
+
+                <!-- Nagłówek z personalizacją (?dla=Imię) -->
+                <p class="text-xs uppercase tracking-[0.22em] text-amber-300/80 font-medium mb-2">
+                    Boże Narodzenie
+                </p>
+                <h1 id="greetingTitle" class="font-serif-display text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-100 via-amber-300 to-amber-100 leading-tight mb-4">
+                    Wesołych Świąt!
+                </h1>
+
+                <!-- Interaktywna Choinka SVG -->
+                <div class="relative mx-auto w-48 sm:w-52 my-2">
+                    <svg viewBox="0 0 200 225" class="w-full h-auto drop-shadow-[0_12px_20px_rgba(0,0,0,0.45)]" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Pień -->
+                        <rect x="86" y="182" width="28" height="30" rx="5" fill="#78350f"/>
+
+                        <!-- Gałęzie (3 poziomy) -->
+                        <path d="M100 32 L152 96 L48 96 Z" fill="#15803d"/>
+                        <path d="M100 66 L166 142 L34 142 Z" fill="#166534"/>
+                        <path d="M100 104 L180 188 L20 188 Z" fill="#14532d"/>
+
+                        <!-- Subtelne girlandy -->
+                        <path d="M68 86 Q100 102 132 86" stroke="#fde047" stroke-width="1.8" stroke-dasharray="3 4" opacity="0.65"/>
+                        <path d="M52 130 Q100 150 148 130" stroke="#fde047" stroke-width="1.8" stroke-dasharray="3 4" opacity="0.65"/>
+                        <path d="M38 174 Q100 196 162 174" stroke="#fde047" stroke-width="1.8" stroke-dasharray="3 4" opacity="0.65"/>
+
+                        <!-- Migoczące lampki -->
+                        <circle cx="82" cy="82" r="2.6" fill="#fef08a" class="fairy-light" style="animation-delay: 0.1s"/>
+                        <circle cx="118" cy="84" r="2.6" fill="#fef08a" class="fairy-light" style="animation-delay: 0.7s"/>
+                        <circle cx="66" cy="128" r="2.6" fill="#fef08a" class="fairy-light" style="animation-delay: 1.2s"/>
+                        <circle cx="134" cy="126" r="2.6" fill="#fef08a" class="fairy-light" style="animation-delay: 0.4s"/>
+                        <circle cx="52" cy="172" r="2.6" fill="#fef08a" class="fairy-light" style="animation-delay: 0.9s"/>
+                        <circle cx="148" cy="170" r="2.6" fill="#fef08a" class="fairy-light" style="animation-delay: 1.5s"/>
+
+                        <!-- Gwiazda na czubku -->
+                        <path class="tree-star" d="M100 10 L104.5 20.5 L116 21.5 L107.2 29 L110 40 L100 34 L90 40 L92.8 29 L84 21.5 L95.5 20.5 Z" fill="#fbbf24"/>
+
+                        <!-- Interaktywne bombki z ukrytymi hasłami świątecznymi -->
+                        <circle class="bauble" tabindex="0" role="button" aria-label="Bombka 1" data-wish="Spokoju i chwili wytchnienia przy świątecznym stole ✨" cx="100" cy="76" r="8.5" fill="#ef4444" stroke="#fca5a5" stroke-width="1.2"/>
+                        <circle class="bauble" tabindex="0" role="button" aria-label="Bombka 2" data-wish="Ciepła rodzinnej atmosfery i serdecznych rozmów 🕯️" cx="76" cy="118" r="9" fill="#f59e0b" stroke="#fde68a" stroke-width="1.2"/>
+                        <circle class="bauble" tabindex="0" role="button" aria-label="Bombka 3" data-wish="Mnóstwa uśmiechu i małych codziennych radości 🎄" cx="122" cy="114" r="8.5" fill="#38bdf8" stroke="#bae6fd" stroke-width="1.2"/>
+                        <circle class="bauble" tabindex="0" role="button" aria-label="Bombka 4" data-wish="Zapachu choinki, pierników i magii wigilijnego wieczoru ⭐" cx="62" cy="162" r="9.5" fill="#ec4899" stroke="#fbcfe8" stroke-width="1.2"/>
+                        <circle class="bauble" tabindex="0" role="button" aria-label="Bombka 5" data-wish="Bliskości tych, którzy są dla Ciebie najważniejsi ❤️" cx="104" cy="156" r="9.5" fill="#fbbf24" stroke="#fef08a" stroke-width="1.2"/>
+                        <circle class="bauble" tabindex="0" role="button" aria-label="Bombka 6" data-wish="Wymarzonych prezentów pod pięknie przystrojoną choinką 🎁" cx="142" cy="164" r="9" fill="#ef4444" stroke="#fca5a5" stroke-width="1.2"/>
+                    </svg>
+                </div>
+
+                <!-- Dymek z hasłem po kliknięciu bombki -->
+                <div id="baubleToast" class="min-h-[2.75rem] flex items-center justify-center px-3 py-1.5 mb-3 rounded-xl bg-amber-400/10 border border-amber-300/20 text-amber-100 text-xs sm:text-sm transition-all duration-300">
+                    Dotknij dowolnej bombki na choince, aby odkryć świąteczne życzenie
+                </div>
+
+                <!-- Główna treść życzeń -->
+                <p class="text-slate-200/95 text-sm sm:text-base leading-relaxed max-w-md mx-auto mb-6">
+                    Niech te Święta Bożego Narodzenia przyniosą Ci spokój, ciepło i prawdziwą radość.
+                    Oby przy wigilijnym stole nie zabrakło uśmiechu, życzliwości i chwil, które na długo zostaną w pamięci.
+                </p>
+
+                <!-- Przycisk ponownego zapakowania -->
+                <div class="flex items-center justify-center">
+                    <button id="rewrapBtn" type="button"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-800/80 hover:bg-slate-700/90 border border-slate-600/60 text-slate-200 text-xs sm:text-sm font-medium transition-all active:scale-95">
+                        <span>🎁</span>
+                        <span>Zapakuj ponownie</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        /**
+         * 1. PERSONALIZACJA Z ADRESU URL (?dla=Imię)
+         */
+        (function applyPersonalization() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const recipient = params.get('dla');
+                const titleEl = document.getElementById('greetingTitle');
+                if (recipient && recipient.trim().length > 0) {
+                    const cleanName = recipient.trim().slice(0, 32);
+                    titleEl.textContent = `Wesołych Świąt, ${cleanName}!`;
+                }
+            } catch (err) {
+                console.warn('Nie udało się odczytać parametru URL:', err);
+            }
+        })();
+
+        /**
+         * 2. WEB AUDIO API: TĘPY DŹWIĘK KARTONOWEGO PUDEŁKA I POZYTYWKA
+         */
+        let audioCtx = null;
+        let noiseBuffer = null;
+        let isMusicPlaying = false;
+        let musicTimeout = null;
+        let noteIndex = 0;
+
+        // Melodia "Jingle Bells" [częstotliwość Hz, czas trwania ms]
+        const jingleBells = [
+            [659.25, 260], [659.25, 260], [659.25, 520],
+            [659.25, 260], [659.25, 260], [659.25, 520],
+            [659.25, 260], [783.99, 260], [523.25, 360], [587.33, 180], [659.25, 720],
+            [698.46, 260], [698.46, 260], [698.46, 360], [698.46, 180],
+            [698.46, 260], [659.25, 260], [659.25, 260], [659.25, 180],
+            [659.25, 260], [587.33, 260], [587.33, 260], [659.25, 260], [587.33, 520], [783.99, 520]
+        ];
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            // Przygotowanie bufora białego szumu dla realistycznego odgłosu tektury/kartonu
+            if (audioCtx && !noiseBuffer) {
+                const bufferSize = Math.floor(audioCtx.sampleRate * 0.5);
+                noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+            }
+        }
+
+        // Delikatny dźwięk pozytywki / dzwoneczka (używany w melodii i przy bombkach)
+        function playChime(freq, duration = 0.5, volume = 0.06) {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+        }
+
+        // Tępy, głuchy odgłos stuknięcia/potrząśnięcia kartonowego pudełka
+        function playCardboardTap(step = 1) {
+            initAudio();
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+
+            // 1. Głuchy rezonans pustego kartonika (niski spadek częstotliwości przez filtr dolnoprzepustowy)
+            const thudOsc = audioCtx.createOscillator();
+            const thudFilter = audioCtx.createBiquadFilter();
+            const thudGain = audioCtx.createGain();
+
+            const startFreq = 128 + step * 8;
+            thudOsc.type = 'triangle';
+            thudOsc.frequency.setValueAtTime(startFreq, now);
+            thudOsc.frequency.exponentialRampToValueAtTime(46, now + 0.085);
+
+            thudFilter.type = 'lowpass';
+            thudFilter.frequency.setValueAtTime(240, now);
+
+            thudGain.gain.setValueAtTime(0.001, now);
+            thudGain.gain.linearRampToValueAtTime(0.36, now + 0.008);
+            thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+
+            thudOsc.connect(thudFilter);
+            thudFilter.connect(thudGain);
+            thudGain.connect(audioCtx.destination);
+
+            thudOsc.start(now);
+            thudOsc.stop(now + 0.11);
+
+            // 2. Krótki, stłumiony odgłos dotknięcia papieru/tektury
+            if (noiseBuffer) {
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = noiseBuffer;
+
+                const band = audioCtx.createBiquadFilter();
+                band.type = 'bandpass';
+                band.frequency.setValueAtTime(340, now);
+                band.Q.setValueAtTime(1.1, now);
+
+                const lowpass = audioCtx.createBiquadFilter();
+                lowpass.type = 'lowpass';
+                lowpass.frequency.setValueAtTime(680, now);
+
+                const nGain = audioCtx.createGain();
+                nGain.gain.setValueAtTime(0.001, now);
+                nGain.gain.linearRampToValueAtTime(0.18, now + 0.006);
+                nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+                noise.connect(band);
+                band.connect(lowpass);
+                lowpass.connect(nGain);
+                nGain.connect(audioCtx.destination);
+
+                noise.start(now);
+                noise.stop(now + 0.065);
+            }
+        }
+
+        // Tępy, realistyczny odgłos zdejmowania wieczka kartonowego pudełka (tarcie tektury + głuchy "pop")
+        function playCardboardOpen() {
+            initAudio();
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+
+            // 1. Stłumione tarcie zsuwanego kartonowego wieczka
+            if (noiseBuffer) {
+                const slideNoise = audioCtx.createBufferSource();
+                slideNoise.buffer = noiseBuffer;
+
+                const slideBand = audioCtx.createBiquadFilter();
+                slideBand.type = 'bandpass';
+                slideBand.frequency.setValueAtTime(260, now);
+                slideBand.frequency.linearRampToValueAtTime(480, now + 0.14);
+                slideBand.Q.setValueAtTime(1.4, now);
+
+                const slideLP = audioCtx.createBiquadFilter();
+                slideLP.type = 'lowpass';
+                slideLP.frequency.setValueAtTime(750, now);
+
+                const slideGain = audioCtx.createGain();
+                slideGain.gain.setValueAtTime(0.001, now);
+                slideGain.gain.linearRampToValueAtTime(0.16, now + 0.045);
+                slideGain.gain.exponentialRampToValueAtTime(0.001, now + 0.165);
+
+                slideNoise.connect(slideBand);
+                slideBand.connect(slideLP);
+                slideLP.connect(slideGain);
+                slideGain.connect(audioCtx.destination);
+
+                slideNoise.start(now);
+                slideNoise.stop(now + 0.18);
+            }
+
+            // 2. Głuchy, kartonowy "pyk/pop" w momencie puszczenia wieczka
+            const popStart = now + 0.105;
+            const popOsc = audioCtx.createOscillator();
+            const popFilter = audioCtx.createBiquadFilter();
+            const popGain = audioCtx.createGain();
+
+            popOsc.type = 'sine';
+            popOsc.frequency.setValueAtTime(155, popStart);
+            popOsc.frequency.exponentialRampToValueAtTime(58, popStart + 0.12);
+
+            popFilter.type = 'lowpass';
+            popFilter.frequency.setValueAtTime(290, popStart);
+
+            popGain.gain.setValueAtTime(0.001, popStart);
+            popGain.gain.linearRampToValueAtTime(0.45, popStart + 0.012);
+            popGain.gain.exponentialRampToValueAtTime(0.001, popStart + 0.135);
+
+            popOsc.connect(popFilter);
+            popFilter.connect(popGain);
+            popGain.connect(audioCtx.destination);
+
+            popOsc.start(popStart);
+            popOsc.stop(popStart + 0.15);
+
+            // 3. Krótki, tępy podmuch powietrza / tektury przy otwarciu
+            if (noiseBuffer) {
+                const puff = audioCtx.createBufferSource();
+                puff.buffer = noiseBuffer;
+
+                const puffLP = audioCtx.createBiquadFilter();
+                puffLP.type = 'lowpass';
+                puffLP.frequency.setValueAtTime(420, popStart);
+
+                const puffGain = audioCtx.createGain();
+                puffGain.gain.setValueAtTime(0.001, popStart);
+                puffGain.gain.linearRampToValueAtTime(0.22, popStart + 0.01);
+                puffGain.gain.exponentialRampToValueAtTime(0.001, popStart + 0.085);
+
+                puff.connect(puffLP);
+                puffLP.connect(puffGain);
+                puffGain.connect(audioCtx.destination);
+
+                puff.start(popStart);
+                puff.stop(popStart + 0.1);
+            }
+        }
+
+        function playNextMusicNote() {
+            if (!isMusicPlaying) {
+                musicTimeout = null;
+                return;
+            }
+            const [freq, dur] = jingleBells[noteIndex];
+            playChime(freq, 0.55, 0.055);
+            noteIndex = (noteIndex + 1) % jingleBells.length;
+            musicTimeout = setTimeout(playNextMusicNote, dur);
+        }
+
+        const musicToggleBtn = document.getElementById('musicToggleBtn');
+        const musicIcon = document.getElementById('musicIcon');
+        const musicLabel = document.getElementById('musicLabel');
+
+        function updateMusicUI(playing) {
+            if (playing) {
+                musicIcon.textContent = '🎵';
+                musicLabel.textContent = 'Pozytywka: Wł.';
+                musicToggleBtn.classList.add('border-amber-400/70', 'bg-amber-500/20');
+                musicToggleBtn.classList.remove('border-amber-300/30', 'bg-slate-900/70');
+            } else {
+                musicIcon.textContent = '🔇';
+                musicLabel.textContent = 'Pozytywka: Wył.';
+                musicToggleBtn.classList.remove('border-amber-400/70', 'bg-amber-500/20');
+                musicToggleBtn.classList.add('border-amber-300/30', 'bg-slate-900/70');
+            }
+        }
+
+        function startMusic() {
+            initAudio();
+            isMusicPlaying = true;
+            updateMusicUI(true);
+
+            if (audioCtx && audioCtx.state === 'running') {
+                if (!musicTimeout) playNextMusicNote();
+            } else if (audioCtx) {
+                audioCtx.resume().then(() => {
+                    if (isMusicPlaying && !musicTimeout) {
+                        playNextMusicNote();
+                    }
+                }).catch(() => {});
+            }
+        }
+
+        function stopMusic() {
+            isMusicPlaying = false;
+            updateMusicUI(false);
+            clearTimeout(musicTimeout);
+            musicTimeout = null;
+        }
+
+        function toggleMusic() {
+            if (isMusicPlaying) {
+                stopMusic();
+            } else {
+                startMusic();
+            }
+        }
+
+        musicToggleBtn.addEventListener('click', toggleMusic);
+
+        /**
+         * 3. SILNIK CANVAS: GWIAZDY, ŚNIEG ORAZ KONFETTI
+         */
+        const canvas = document.getElementById('snowCanvas');
+        const ctx = canvas.getContext('2d');
+        let stars = [];
+        let snowflakes = [];
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        function initBackground() {
+            resizeCanvas();
+
+            // Gwiazdy na nocnym niebie
+            const starCount = Math.min(90, Math.floor((canvas.width * canvas.height) / 14000));
+            stars = Array.from({ length: starCount }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height * 0.7,
+                r: Math.random() * 1.4 + 0.4,
+                alpha: Math.random() * 0.6 + 0.25,
+                speed: Math.random() * 0.015 + 0.005,
+                phase: Math.random() * Math.PI * 2
+            }));
+
+            // Płatki śniegu
+            const flakeCount = Math.min(110, Math.floor(canvas.width / 10));
+            snowflakes = Array.from({ length: flakeCount }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                r: Math.random() * 2.6 + 1,
+                speedY: Math.random() * 0.85 + 0.35,
+                speedX: Math.random() * 0.4 - 0.2,
+                sway: Math.random() * Math.PI * 2,
+                alpha: Math.random() * 0.55 + 0.3
+            }));
+        }
+
+        // Wybuch świątecznego konfetti po otwarciu prezentu
+        function spawnConfetti(originX, originY) {
+            const colors = ['#fbbf24', '#ef4444', '#fde047', '#38bdf8', '#f472b6', '#ffffff'];
+            for (let i = 0; i < 65; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = Math.random() * 6.5 + 2.5;
+                particles.push({
+                    x: originX,
+                    y: originY,
+                    vx: Math.cos(angle) * velocity,
+                    vy: Math.sin(angle) * velocity - 2.5,
+                    size: Math.random() * 5 + 3,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    life: 1,
+                    decay: Math.random() * 0.012 + 0.008,
+                    rotation: Math.random() * Math.PI * 2,
+                    rotSpeed: (Math.random() - 0.5) * 0.2
+                });
+            }
+        }
+
+        function animateCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Rysowanie gwiazd
+            for (const s of stars) {
+                s.phase += s.speed;
+                const currentAlpha = s.alpha * (0.55 + 0.45 * Math.sin(s.phase));
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(254, 243, 199, ${currentAlpha})`;
+                ctx.fill();
+            }
+
+            // Rysowanie śniegu
+            for (const f of snowflakes) {
+                f.sway += 0.012;
+                f.y += f.speedY;
+                f.x += f.speedX + Math.sin(f.sway) * 0.35;
+
+                if (f.y > canvas.height + 5) {
+                    f.y = -5;
+                    f.x = Math.random() * canvas.width;
+                }
+                if (f.x > canvas.width + 5) f.x = -5;
+                if (f.x < -5) f.x = canvas.width + 5;
+
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
+                ctx.fill();
+            }
+
+            // Rysowanie konfetti
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.12; // Grawitacja
+                p.vx *= 0.985;
+                p.rotation += p.rotSpeed;
+                p.life -= p.decay;
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rotation);
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+                ctx.restore();
+            }
+
+            requestAnimationFrame(animateCanvas);
+        }
+
+        window.addEventListener('resize', initBackground);
+
+        /**
+         * 4. LOGIKA OTWIERANIA PREZENTU I INTERAKTYWNEJ CHOINKI
+         */
+        const giftStage = document.getElementById('giftStage');
+        const cardStage = document.getElementById('cardStage');
+        const giftBtn = document.getElementById('giftBtn');
+        const giftWrapper = document.getElementById('giftWrapper');
+        const giftLid = document.getElementById('giftLid');
+        const rewrapBtn = document.getElementById('rewrapBtn');
+        const baubleToast = document.getElementById('baubleToast');
+        const baubles = document.querySelectorAll('.bauble');
+
+        let clickCount = 0;
+        const requiredClicks = 3;
+        let isOpening = false;
+        let musicStartDelay = null;
+
+        function handleGiftClick() {
+            if (isOpening) return;
+            clickCount++;
+
+            // Potrząśnięcie prezentem
+            giftWrapper.classList.remove('gift-float', 'gift-shake');
+            void giftWrapper.offsetWidth; // Wymuszenie restartu animacji CSS
+            giftWrapper.classList.add('gift-shake');
+
+            if (clickCount < requiredClicks) {
+                playCardboardTap(clickCount);
+                setTimeout(() => {
+                    if (!isOpening) {
+                        giftWrapper.classList.remove('gift-shake');
+                        giftWrapper.classList.add('gift-float');
+                    }
+                }, 430);
+            } else {
+                openGift();
+            }
+        }
+
+        function openGift() {
+            isOpening = true;
+            playCardboardOpen();
+
+            // Uniesienie wieczka i konfetti z pozycji pudełka
+            giftLid.classList.add('lid-open');
+            const rect = giftBtn.getBoundingClientRect();
+            spawnConfetti(rect.left + rect.width / 2, rect.top + rect.height / 2);
+
+            // Uruchomienie pozytywki tuż po otwarciu kartonika
+            clearTimeout(musicStartDelay);
+            musicStartDelay = setTimeout(() => {
+                noteIndex = 0;
+                startMusic();
+            }, 320);
+
+            // Przejście do ekranu kartki świątecznej
+            setTimeout(() => {
+                giftStage.classList.add('opacity-0');
+                setTimeout(() => {
+                    giftStage.classList.add('hidden');
+                    cardStage.classList.remove('hidden');
+                }, 380);
+            }, 360);
+        }
+
+        function rewrapGift() {
+            clearTimeout(musicStartDelay);
+            stopMusic();
+
+            clickCount = 0;
+            isOpening = false;
+            giftLid.classList.remove('lid-open');
+            giftWrapper.classList.remove('gift-shake');
+            giftWrapper.classList.add('gift-float');
+
+            cardStage.classList.add('hidden');
+            giftStage.classList.remove('hidden', 'opacity-0');
+
+            // Reset stanu bombek
+            baubles.forEach(b => b.classList.remove('lit'));
+            baubleToast.textContent = 'Dotknij dowolnej bombki na choince, aby odkryć świąteczne życzenie';
+        }
+
+        giftBtn.addEventListener('click', handleGiftClick);
+        rewrapBtn.addEventListener('click', rewrapGift);
+
+        // Obsługa klikania i naciskania Enter/Spacji na bombkach
+        const baubleNotes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+        baubles.forEach((bauble, idx) => {
+            const activateBauble = () => {
+                initAudio();
+                playChime(baubleNotes[idx % baubleNotes.length], 0.45, 0.055);
+                bauble.classList.add('lit');
+                baubleToast.textContent = bauble.dataset.wish;
+            };
+
+            bauble.addEventListener('click', activateBauble);
+            bauble.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    activateBauble();
+                }
+            });
+        });
+
+        // Start wyłącznie animacji tła po załadowaniu strony (muzyka rusza dopiero po otwarciu prezentu)
+        window.onload = function () {
+            initBackground();
+            animateCanvas();
+        };
+    </script>
+</body>
+</html>
